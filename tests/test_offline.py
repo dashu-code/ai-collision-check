@@ -11,8 +11,10 @@
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,6 +89,12 @@ def main():
     assert reports, "没有生成报告文件"
     text = reports[-1].read_text(encoding="utf-8")
     next_steps_block = text.split("下一步：")[-1] if "下一步：" in text else ""
+    report_date = re.search(
+        r"^\| IL-XXX \| (\d{4}-\d{2}-\d{2}) \|", text, re.MULTILINE
+    ).group(1)
+    expected_revisit = (
+        datetime.strptime(report_date, "%Y-%m-%d") + timedelta(days=90)
+    ).strftime("%Y-%m-%d")
 
     checks = [
         ("拆解被调用", calls.count("decompose") == 1),
@@ -98,7 +106,7 @@ def main():
         ("差异化假设已写入", "差异点落在主张 1" in text),
         ("方括号被转义", r"\[v1\]" in text),
         ("越界的 evidence_id 被忽略且不崩", "99" not in text),
-        ("回访日期为 +90 天", "2027-01-09" in text),
+        ("回访日期为 +90 天", f"| {expected_revisit} | | |" in text),
         ("报告编号精确到秒", len(reports[-1].stem) == len("CC-20261011-123456")),
         ("检索记录分检索式报数", "counterfactual question necessity" in text),
         ("下一步序号递增", "1. 先核实" in next_steps_block and "2. 确认" in next_steps_block),
